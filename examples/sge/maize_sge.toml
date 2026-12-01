@@ -1,0 +1,23 @@
+# MAIZE configuration for an SGE (Son of Grid Engine) cluster, e.g. UIowa Argon.
+#
+# Before running, in the same shell:
+#   export PSIJ_SGE_PE=smp             # parallel environment for multi-core jobs (qconf -spl)
+#   export TMPDIR=$HOME/maize_tmp      # MUST be on a shared filesystem, see below
+#   mkdir -p $TMPDIR $HOME/maize_scratch
+#
+# Why TMPDIR: run_multi writes each job's stdout/stderr to a temporary directory created
+# with Python's tempfile module. Batch jobs run on compute nodes, so that directory has to be
+# visible from them. It must be exported before Python starts; setting it in the
+# [environment] section below is too late, since tempfile caches the location on first use.
+
+# Where workflow directories are created (shared filesystem)
+scratch = "/Users/jonmarks/maize_scratch"
+
+[batch]
+system = "sge"
+max_jobs = 20              # maximum number of jobs a node submits at once
+walltime = "00:10:00"      # default walltime (HH:MM:SS), overridable per node
+polling_interval = 15      # seconds between qstat polls (MAIZE's default is 120)
+# queue = "all.q"          # uncomment to pick a queue (qconf -sql lists them)
+# project = "my_account"   # passed to SGE as -A
+# launcher is left unset: PSI/J's default "single" launcher runs one process per job

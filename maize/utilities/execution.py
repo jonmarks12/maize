@@ -32,7 +32,7 @@ from psij import (
     SubmitException,
     JobState,
 )
-from psij.executors.batch.slurm import SlurmExecutorConfig
+from psij.executors.batch.batch_scheduler_executor import BatchSchedulerExecutorConfig
 
 from maize.utilities.utilities import (
     make_list,
@@ -459,7 +459,14 @@ class ProcessBase:
         return res
 
 
-BatchSystemType = Literal["slurm", "rp", "pbspro", "lsf", "flux", "cobalt", "local"]
+BatchSystemType = Literal["slurm", "rp", "pbspro", "lsf", "flux", "cobalt", "sge", "local"]
+
+# Commands used to check whether a batch system is available. They must exit with status 0
+# when the system is usable. Systems without an entry fall back to the Slurm check.
+_BATCH_SYSTEM_PROBES: dict[str, list[str]] = {
+    "slurm": ["sinfo"],
+    "sge": ["qconf", "-sql"],
+}
 
 
 @dataclass
@@ -767,12 +774,12 @@ class CommandRunnerPSIJ(ProcessBase):
         exec_config = JobExecutorConfig()
         if prefer_batch:
             self.logger.debug("Attempting to run on batch system")
-            # FIXME check for any submission system
-            if check_executable("sinfo"):
+            probe = _BATCH_SYSTEM_PROBES.get(self.config.system, ["sinfo"])
+            if check_executable(probe):
                 system = self.config.system
 
                 # We override the default 30s polling interval to go easy on delicate batch systems
-                exec_config = SlurmExecutorConfig(
+                exec_config = BatchSchedulerExecutorConfig(
                     queue_polling_interval=self.config.polling_interval
                 )
             elif self.config.system != "local":
